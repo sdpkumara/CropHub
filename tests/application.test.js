@@ -197,7 +197,7 @@ test('direct farmer pages expose public details without exposing credentials', a
   const system = await fixture(t);
   const guest = system.client();
   const farmer = (await guest.request('/auth/farmers/1')).data.farmer;
-  assert.equal(farmer.name, 'Sunil Perera');
+  assert.equal(farmer.name, 'Sunil Gunathilaka');
   assert.equal(farmer.password_hash, undefined);
   assert.equal(farmer.email, undefined);
   const crops = (await guest.request('/crops?farmer=1')).data.crops;

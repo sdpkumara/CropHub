@@ -74,14 +74,14 @@ function addDemoData(db) {
       INSERT INTO users(name, email, password_hash, role, phone, district)
       VALUES (?, ?, ?, ?, ?, ?)
     `);
-    const farmer = insertUser.run('Sunil Perera', 'farmer@crophub.test', password,
-      'farmer', '0770000001', 'Matale').lastInsertRowid;
+    const farmer = insertUser.run('Sunil Gunathilaka', 'farmer@crophub.test', password,
+      'farmer', '0778231872', 'Badulla').lastInsertRowid;
     insertUser.run('Nimal Stores', 'buyer@crophub.test', password,
-      'buyer', '0770000002', 'Colombo');
+      'buyer', '0773013311', 'Badulla');
     insertUser.run('Lanka Fresh Transport', 'transporter@crophub.test', password,
-      'transporter', '0770000003', 'Kandy');
+      'transporter', '0703314451', 'Nuwara Eliya');
     const farmerTwo = insertUser.run('Green Valley Farm', 'farmer2@crophub.test', password,
-      'farmer', '0770000004', 'Nuwara Eliya').lastInsertRowid;
+      'farmer', '0774141209', 'Nuwara Eliya').lastInsertRowid;
     const insertCrop = db.prepare(`
       INSERT INTO crops(farmer_id, name, category, district, quantity_kg, price_cents, description)
       VALUES (?, ?, ?, ?, ?, ?, ?)
