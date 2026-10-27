@@ -1,0 +1,17 @@
+{
+  "name": "crophub",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Agricultural marketplace connecting farmers, buyers and transporters",
+  "engines": { "node": ">=24.0.0 <25" },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test --test-concurrency=1"
+  },
+  "dependencies": {
+    "bootstrap": "^5.3.8",
+    "express": "^5.1.0",
+    "express-session": "^1.18.2"
+  }
+}
