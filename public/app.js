@@ -72,10 +72,16 @@ function produce(name) {
 }
 
 function visual(crop, detail = false) {
-  const [emoji, color] = produce(crop.name);
-  return `<div class="crop-visual visual-${color} ${detail ? 'detail-visual' : ''}">
+  const [emoji] = produce(crop.name);
+  const categories = ['Vegetables', 'Fruits', 'Grains', 'Pulses', 'Other'];
+  const category = categories.includes(crop.category)
+    ? crop.category.toLowerCase()
+    : 'other';
+
+  return `<div class="crop-visual category-background category-${category} ${detail ? 'detail-visual' : ''}">
     <span class="category-tag">${escapeHtml(crop.category)}</span>
-    <span class="produce" role="img" aria-label="Produce illustration">${emoji}</span></div>`;
+    <span class="produce" role="img" aria-label="Produce illustration">${emoji}</span>
+  </div>`;
 }
 
 function cropCard(crop) {
@@ -281,7 +287,17 @@ async function render() {
   const renderId = ++currentRender;
   const [path = 'market', query = ''] = (location.hash.slice(1) || 'market').split('?');
   const parts = path.split('/');
+  const marketPage = path === 'market' ||
+  (parts[0] === 'crops' && /^\d+$/.test(parts[1]) && parts.length === 2);
+  document.body.classList.toggle('market-page', marketPage);
+  document.body.classList.toggle('auth-page', path === 'login' || path === 'register');
   const protectedPage = ['dashboard', 'orders', 'deliveries', 'profile'].includes(parts[0]) || (parts[0] === 'crops' && (parts[1] === 'new' || parts[2] === 'edit'));
+  ['farmer', 'buyer', 'transporter'].forEach(role => {
+  document.body.classList.toggle(
+    `${role}-page`,
+    protectedPage && session.user?.role === role
+  );
+});
   if (protectedPage && !session.user) {
     notify('Please log in to continue.');
     go('#login');

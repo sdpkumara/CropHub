@@ -31,3 +31,124 @@ button,input,select,textarea{font:inherit}button,a,input,select,textarea{touch-a
 @media(max-width:1000px){#nav-links{gap:14px}.nav-account{padding-left:13px}.filter-bar{grid-template-columns:2fr 1fr 1fr}.hero{padding:33px;gap:25px}.crop-grid{gap:16px}.crop-body{padding:16px}.crop-meta{align-items:flex-start;flex-direction:column;gap:6px}.stats-grid{gap:10px}.stat{padding:17px}.order-info{grid-template-columns:1fr 1fr}}
 @media(max-width:760px){.container{padding-left:18px;padding-right:18px}.header-inner{min-height:71px;flex-wrap:wrap;gap:0}.brand{font-size:24px}.brand img{width:31px;height:31px}.menu-toggle{display:block}#nav-links{display:none;width:100%;padding:15px 0 21px;align-items:flex-start;gap:17px}#nav-links.show{display:flex;flex-direction:column}.nav-account{border-left:0;border-top:1px solid var(--line);padding:13px 0 0;width:100%;justify-content:space-between}.main-content{padding-top:23px}.hero{grid-template-columns:1fr;padding:27px;gap:25px;border-radius:18px}.hero h1{font-size:40px}.hero-note{transform:none;padding:23px}.hero-note h2{font-size:20px;margin-bottom:15px}.connection-step{padding:8px 0}.crop-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.crop-visual{height:150px}.crop-visual .produce{font-size:65px}.crop-body h3{font-size:16px}.crop-price{font-size:19px}.filter-bar{grid-template-columns:1fr 1fr}.filter-bar .search-field{grid-column:1/-1}.filter-bar .btn{align-self:end}.details-layout{grid-template-columns:1fr}.detail-visual{height:240px}.auth-layout{grid-template-columns:1fr}.auth-intro{padding:25px}.auth-intro h2{font-size:25px;margin:0}.auth-intro p,.auth-produce{display:none}.auth-intro .eyebrow{margin-bottom:10px}.auth-form{padding:25px}.page-heading{align-items:flex-start}.page-heading h1{font-size:27px}.section-heading h2{font-size:23px}.footer-inner{flex-direction:column;gap:4px}.stats-grid{grid-template-columns:1fr 1fr}.stat strong{font-size:26px}.panel{padding:22px}.card-heading{gap:12px}.order-card,.job-card{padding:20px}.order-info{gap:13px}.farmer-profile{gap:14px}.farmer-profile h1{font-size:23px}.avatar{width:53px;height:53px;font-size:22px}}
 @media(max-width:420px){.crop-grid{grid-template-columns:1fr}.crop-meta{flex-direction:row;align-items:center}.crop-visual{height:175px}.hero h1{font-size:36px}.field-row{grid-template-columns:1fr;gap:0}.order-info{grid-template-columns:1fr}.job-route{gap:10px;padding:13px}.job-route strong{font-size:12px}.hero{padding:25px}.page-heading{flex-wrap:wrap}.filter-bar{padding:13px}.hero-actions small{font-size:11px}}
+
+body.market-page::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background-image: url("/images/market-background.png");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  opacity: 0.2;
+  pointer-events: none;
+  z-index: 0;
+}
+
+body.market-page > .site-header,
+body.market-page > .container,
+body.market-page > .main-content,
+body.market-page > .site-footer {
+  position: relative;
+  z-index: 1;
+}
+
+body.market-page .hero {
+  background-color: rgba(237, 241, 228, 0.85);
+}
+body.auth-page::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background-image: url("/images/login-register.png");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  opacity: 0.2;
+  pointer-events: none;
+  z-index: 0;
+}
+
+body.auth-page > .site-header,
+body.auth-page > .container,
+body.auth-page > .main-content,
+body.auth-page > .site-footer {
+  position: relative;
+  z-index: 1;
+}
+body.farmer-page::before,
+body.buyer-page::before,
+body.transporter-page::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  opacity: 0.2;
+  pointer-events: none;
+  z-index: 0;
+}
+
+body.farmer-page::before {
+  background-image: url("/images/farmer.png");
+}
+
+body.buyer-page::before {
+  background-image: url("/images/buyer.png");
+}
+
+body.transporter-page::before {
+  background-image: url("/images/transporter.png");
+}
+
+body:is(.farmer-page, .buyer-page, .transporter-page)
+  > :is(.site-header, .container, .main-content, .site-footer) {
+  position: relative;
+  z-index: 1;
+}
+
+.crop-visual.category-background {
+  background: #edf1e4;
+}
+
+.crop-visual.category-background::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: var(--category-image);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  opacity: 0.3;
+  z-index: 0;
+}
+
+.crop-visual.category-background::after {
+  display: none;
+}
+
+.crop-visual.category-background .produce {
+  position: relative;
+  z-index: 1;
+}
+
+.crop-visual.category-vegetables {
+  --category-image: url("/images/categories/vegetables.jfif");
+}
+
+.crop-visual.category-fruits {
+  --category-image: url("/images/categories/fruits.jfif");
+}
+
+.crop-visual.category-grains {
+  --category-image: url("/images/categories/grains.jfif");
+}
+
+.crop-visual.category-pulses {
+  --category-image: url("/images/categories/pulses.jfif");
+}
+
+.crop-visual.category-other {
+  --category-image: url("/images/categories/other.jfif");
+}
