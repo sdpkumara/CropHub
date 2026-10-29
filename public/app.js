@@ -58,31 +58,72 @@ function empty(title, message, link = '#market', label = 'Browse produce') {
     <a class="btn btn-outline-primary" href="${link}">${escapeHtml(label)}</a></div>`;
 }
 
-function produce(name) {
-  const value = name.toLowerCase();
-  if (value.includes('tomato')) return ['🍅', 'red'];
-  if (value.includes('carrot')) return ['🥕', 'orange'];
-  if (value.includes('corn')) return ['🌽', 'yellow'];
-  if (value.includes('potato')) return ['🥔', 'brown'];
-  if (value.includes('chill') || value.includes('pepper')) return ['🌶️', 'green'];
-  if (value.includes('banana')) return ['🍌', 'yellow'];
-  if (value.includes('rice') || value.includes('grain')) return ['🌾', 'yellow'];
-  if (value.includes('fruit') || value.includes('apple')) return ['🍎', 'red'];
-  return ['🥬', 'green'];
+const cropIcons = {
+  "Vegetables": [
+    ["tomato", ["tomato", "tomatoes"]],
+    ["carrot", ["carrot", "carrots"]],
+    ["beetroot", ["beetroot", "beet", "beets"]],
+    ["beans", ["beans", "bean", "green beans", "french beans"]],
+    ["brinjal", ["brinjal", "eggplant", "aubergine"]],
+    ["cabbage", ["cabbage"]],
+    ["potato", ["potato", "potatoes"]],
+    ["pumpkin", ["pumpkin"]],
+    ["cucumber", ["cucumber"]],
+    ["okra", ["okra", "ladies finger", "lady finger", "lady's finger", "bandakka"]],
+    ["bitter-gourd", ["bitter gourd", "bitter melon", "karawila"]],
+    ["leeks", ["leek", "leeks"]],
+    ["radish", ["radish", "raddish", "daikon"]],
+    ["green-chilli", ["green chilli", "green chili", "chilli", "chili", "chillies", "chilies"]],
+    ["onion", ["onion", "onions", "shallot"]],
+    ["luffa", ["luffa", "ridge gourd", "ridged gourd", "wetakolu"]]
+  ],
+  "Fruits": [
+    ["banana", ["banana", "bananas"]],
+    ["mango", ["mango", "mangoes"]],
+    ["papaya", ["papaya", "papaw", "pawpaw"]],
+    ["pineapple", ["pineapple", "pine apple"]],
+    ["watermelon", ["watermelon", "water melon"]],
+    ["avocado", ["avocado", "avacado"]],
+    ["guava", ["guava"]],
+    ["rambutan", ["rambutan"]],
+    ["passion-fruit", ["passion fruit", "passionfruit"]],
+    ["jackfruit", ["jackfruit", "jack fruit", "jak fruit"]]
+  ],
+  "Grains": [
+    ["rice", ["rice", "paddy"]],
+    ["corn", ["sweet corn", "corn", "maize"]],
+    ["kurakkan", ["kurakkan", "finger millet", "ragi"]]
+  ],
+  "Pulses": [
+    ["green-gram", ["green gram", "mung bean", "mung beans", "mung", "moong"]],
+    ["cowpea", ["cowpea", "cow pea", "black eyed pea", "black-eyed pea"]],
+    ["black-gram", ["black gram", "urad", "ulundu"]]
+  ],
+  "Other": [
+    ["coconut", ["coconut", "coconuts"]]
+  ]
+};
+
+function cropIcon(crop) {
+  const categories = ['Vegetables', 'Fruits', 'Grains', 'Pulses', 'Other'];
+  const category = categories.includes(crop.category) ? crop.category : 'Other';
+  const normalize = value => String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const name = ' ' + normalize(crop.name) + ' ';
+  const match = (cropIcons[category] || []).find(([, aliases]) =>
+    aliases.some(alias => name.includes(' ' + normalize(alias) + ' ')));
+  const filename = match ? match[0] : category.toLowerCase() + '-default';
+  return '/images/crops/' + filename + '.png';
 }
 
 function visual(crop, detail = false) {
-  const [emoji] = produce(crop.name);
   const categories = ['Vegetables', 'Fruits', 'Grains', 'Pulses', 'Other'];
-  const category = categories.includes(crop.category)
-    ? crop.category.toLowerCase()
-    : 'other';
-
+  const category = categories.includes(crop.category) ? crop.category.toLowerCase() : 'other';
   return `<div class="crop-visual category-background category-${category} ${detail ? 'detail-visual' : ''}">
     <span class="category-tag">${escapeHtml(crop.category)}</span>
-    <span class="produce" role="img" aria-label="Produce illustration">${emoji}</span>
+    <img class="produce-icon" src="${cropIcon(crop)}" alt="${escapeHtml(crop.name)} illustration" width="256" height="256" loading="lazy" decoding="async">
   </div>`;
 }
+
 
 function cropCard(crop) {
   return `<article class="crop-card">${visual(crop)}<div class="crop-body">

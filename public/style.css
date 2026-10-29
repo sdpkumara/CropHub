@@ -152,3 +152,32 @@ body:is(.farmer-page, .buyer-page, .transporter-page)
 .crop-visual.category-other {
   --category-image: url("/images/categories/other.jfif");
 }
+
+.crop-visual .produce-icon {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 128px;
+  height: 128px;
+  max-width: 75%;
+  max-height: 80%;
+  object-fit: contain;
+  filter: drop-shadow(0 5px 6px #173c2b18);
+}
+
+.detail-visual .produce-icon {
+  width: 230px;
+  height: 230px;
+}
+
+@media (max-width: 760px) {
+  .crop-visual .produce-icon {
+    width: 108px;
+    height: 108px;
+  }
+
+  .detail-visual .produce-icon {
+    width: 180px;
+    height: 180px;
+  }
+}
