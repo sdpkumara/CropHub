@@ -178,7 +178,7 @@ async function marketplace(params) {
 
 function authPage(register = false) {
   return `<div class="auth-layout"><aside class="auth-intro"><span class="eyebrow">Welcome to CropHub</span>
-    <h2>A fresh start for<br>farm-to-market trade.</h2><div class="auth-produce" aria-hidden="true">🥬 🍅 🥕</div>
+    <h2>A fresh start for<br>farm-to-market trade.</h2>
     <p>One place for farmers, buyers and transporters to connect and grow together.</p></aside>
     <section class="auth-form"><h1>${register ? 'Join the community' : 'Welcome back'}</h1>
     <p>${register ? 'Create your account and choose how you want to connect.' : 'Log in to manage your harvest, orders or deliveries.'}</p>
@@ -192,8 +192,7 @@ function authPage(register = false) {
     ${register ? '<div class="field"><label class="form-label" for="confirm">Confirm password</label><input class="form-control" id="confirm" name="confirm" type="password" minlength="8" maxlength="128" required autocomplete="new-password"></div>' : ''}
     <button class="btn btn-primary w-100" type="submit">${register ? 'Create account' : 'Log in'}</button></form>
     <p class="auth-switch">${register ? 'Already have an account? <a href="#login">Log in</a>' : 'New to CropHub? <a href="#register">Create an account</a>'}</p>
-    ${register ? '' : `<div class="demo-box"><strong>Try a demo account</strong><p>Fictional sample accounts. Password: CropHub123!</p><div class="demo-buttons">
-    ${['farmer', 'buyer', 'transporter'].map(role => `<button type="button" data-action="demo-login" data-role="${role}">${role[0].toUpperCase() + role.slice(1)}</button>`).join('')}</div></div>`}</section></div>`;
+    </section></div>`;
 }
 
 function stats(items) {
@@ -439,11 +438,7 @@ document.addEventListener('click', async event => {
   const button = event.target.closest('button[data-action]');
   if (!button) return;
   const { action, id, status } = button.dataset;
-  if (action === 'demo-login') {
-    document.getElementById('email').value = `${button.dataset.role}@crophub.test`;
-    document.getElementById('password').value = 'CropHub123!';
-    return;
-  }
+  
   if (action === 'job-tab') { jobTab = button.dataset.tab; render(); return; }
   if (action === 'delete-crop' && !window.confirm('Delete this crop listing? This cannot be undone. Listings with order history are protected.')) return;
   if (action === 'order-status' && status === 'Rejected' && !window.confirm('Reject this order and return the reserved quantity to stock?')) return;
