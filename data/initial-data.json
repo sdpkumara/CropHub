@@ -1,0 +1,285 @@
+{
+  "users": [
+    {
+      "id": 1,
+      "name": "Sunil Gunathilaka",
+      "email": "farmer@crophub.test",
+      "password_hash": "e2dec3dedcc7c19984e857feae27ec4e:d2683cd6481f9b10d847ab62ae603f2265d70f15a5626b5c48ae1f1b2b053e82f7fd6dbfd2648ad1e80b44053099d147a10f85414d8c854c14ccf04fa9a766dc",
+      "role": "farmer",
+      "phone": "0778231872",
+      "district": "Badulla",
+      "created_at": "2026-10-25 21:10:40"
+    },
+    {
+      "id": 2,
+      "name": "Nimal Stores",
+      "email": "buyer@crophub.test",
+      "password_hash": "e2dec3dedcc7c19984e857feae27ec4e:d2683cd6481f9b10d847ab62ae603f2265d70f15a5626b5c48ae1f1b2b053e82f7fd6dbfd2648ad1e80b44053099d147a10f85414d8c854c14ccf04fa9a766dc",
+      "role": "buyer",
+      "phone": "0773013311",
+      "district": "Badulla",
+      "created_at": "2026-10-25 21:10:40"
+    },
+    {
+      "id": 3,
+      "name": "Lanka Fresh Transport",
+      "email": "transporter@crophub.test",
+      "password_hash": "e2dec3dedcc7c19984e857feae27ec4e:d2683cd6481f9b10d847ab62ae603f2265d70f15a5626b5c48ae1f1b2b053e82f7fd6dbfd2648ad1e80b44053099d147a10f85414d8c854c14ccf04fa9a766dc",
+      "role": "transporter",
+      "phone": "0703314451",
+      "district": "Nuwara Eliya",
+      "created_at": "2026-10-25 21:10:40"
+    },
+    {
+      "id": 4,
+      "name": "Green Valley Farm",
+      "email": "farmer2@crophub.test",
+      "password_hash": "e2dec3dedcc7c19984e857feae27ec4e:d2683cd6481f9b10d847ab62ae603f2265d70f15a5626b5c48ae1f1b2b053e82f7fd6dbfd2648ad1e80b44053099d147a10f85414d8c854c14ccf04fa9a766dc",
+      "role": "farmer",
+      "phone": "0774141209",
+      "district": "Nuwara Eliya",
+      "created_at": "2026-10-25 21:10:40"
+    },
+    {
+      "id": 5,
+      "name": "Gayan Bandara",
+      "email": "gayan@crophub.test",
+      "password_hash": "364e43afeefbeb7825b388adc5830656:6f78e5c0435cd44b8199ad5895da6f305128727339eea4e26229c6b1b62a4fc900b714a95ee948d43a89606c512e350a8eba284d2f95392e2c647846360a7de0",
+      "role": "farmer",
+      "phone": "0774654232",
+      "district": "Kurunegala",
+      "created_at": "2026-10-26 07:17:16"
+    },
+    {
+      "id": 6,
+      "name": "Malaka Trades",
+      "email": "buyer2@crophub.test",
+      "password_hash": "660d5eadf02707b8fb904390b42a8f6c:381ff801e49b42f8866341869a130a6e3ce9b1fd427d1d133d760b26c70fd1ab881bad1c735a7620bf77f28673a2c2dda2e1d3118bcfea276560ffc35378ed91",
+      "role": "buyer",
+      "phone": "0754198974",
+      "district": "Kalutara",
+      "created_at": "2026-10-28 13:54:29"
+    }
+  ],
+  "crops": [
+    {
+      "id": 1,
+      "farmer_id": 1,
+      "name": "Fresh Tomatoes",
+      "category": "Vegetables",
+      "district": "Matale",
+      "quantity_kg": 150,
+      "price_cents": 18000,
+      "description": "Freshly harvested tomatoes. Packed in crates and ready for collection.",
+      "created_at": "2026-10-25 21:10:40",
+      "updated_at": "2026-10-25 21:10:40"
+    },
+    {
+      "id": 2,
+      "farmer_id": 1,
+      "name": "Green Chillies",
+      "category": "Vegetables",
+      "district": "Matale",
+      "quantity_kg": 65,
+      "price_cents": 42000,
+      "description": "Fresh green chillies available for shops and wholesale buyers.",
+      "created_at": "2026-10-25 21:10:40",
+      "updated_at": "2026-10-25 21:10:40"
+    },
+    {
+      "id": 3,
+      "farmer_id": 1,
+      "name": "Sweet Corn",
+      "category": "Grains",
+      "district": "Matale",
+      "quantity_kg": 200,
+      "price_cents": 16000,
+      "description": "Fresh sweet corn from our farm. Orders are measured in whole kilograms.",
+      "created_at": "2026-10-25 21:10:40",
+      "updated_at": "2026-10-25 21:10:40"
+    },
+    {
+      "id": 4,
+      "farmer_id": 4,
+      "name": "Fresh Carrots",
+      "category": "Vegetables",
+      "district": "Nuwara Eliya",
+      "quantity_kg": 120,
+      "price_cents": 24000,
+      "description": "Clean, fresh carrots harvested in Nuwara Eliya. Available for direct orders.",
+      "created_at": "2026-10-25 21:10:40",
+      "updated_at": "2026-10-25 21:10:40"
+    },
+    {
+      "id": 5,
+      "farmer_id": 4,
+      "name": "Green Cabbage",
+      "category": "Vegetables",
+      "district": "Nuwara Eliya",
+      "quantity_kg": 180,
+      "price_cents": 13000,
+      "description": "Firm green cabbages, suitable for retail shops and local markets.",
+      "created_at": "2026-10-25 21:10:40",
+      "updated_at": "2026-10-25 21:10:40"
+    },
+    {
+      "id": 6,
+      "farmer_id": 4,
+      "name": "Farm Potatoes",
+      "category": "Vegetables",
+      "district": "Nuwara Eliya",
+      "quantity_kg": 250,
+      "price_cents": 29000,
+      "description": "Locally grown potatoes. Please arrange collection after order acceptance.",
+      "created_at": "2026-10-25 21:10:40",
+      "updated_at": "2026-10-25 21:10:40"
+    },
+    {
+      "id": 8,
+      "farmer_id": 1,
+      "name": "Beans",
+      "category": "Vegetables",
+      "district": "Kandy",
+      "quantity_kg": 65,
+      "price_cents": 25000,
+      "description": "Fresh beans available for local shops and wholesale buyers.",
+      "created_at": "2026-10-26 05:09:45",
+      "updated_at": "2026-10-26 06:36:23"
+    },
+    {
+      "id": 10,
+      "farmer_id": 1,
+      "name": "Mango",
+      "category": "Fruits",
+      "district": "Kegalle",
+      "quantity_kg": 15,
+      "price_cents": 32000,
+      "description": "Fresh and Sweet",
+      "created_at": "2026-10-28 12:35:11",
+      "updated_at": "2026-10-28 13:59:33"
+    },
+    {
+      "id": 11,
+      "farmer_id": 4,
+      "name": "Coconut",
+      "category": "Other",
+      "district": "Polonnaruwa",
+      "quantity_kg": 20,
+      "price_cents": 24000,
+      "description": "Large sized, Suitable to export",
+      "created_at": "2026-10-29 06:06:55",
+      "updated_at": "2026-10-29 06:06:55"
+    },
+    {
+      "id": 12,
+      "farmer_id": 1,
+      "name": "Fresh Beetroot",
+      "category": "Vegetables",
+      "district": "Badulla",
+      "quantity_kg": 45,
+      "price_cents": 30000,
+      "description": "Fresh beetroot available for local shops and buyers. Collection can be arranged after order acceptance.",
+      "created_at": "2026-10-29 07:31:27",
+      "updated_at": "2026-10-29 07:40:53"
+    }
+  ],
+  "orders": [
+    {
+      "id": 1,
+      "buyer_id": 2,
+      "crop_id": 8,
+      "quantity_kg": 10,
+      "unit_price_cents": 25000,
+      "total_cents": 250000,
+      "status": "Delivered",
+      "delivery_address": "12, Market Road, Colombo",
+      "delivery_district": "Colombo",
+      "created_at": "2026-10-26 05:56:59",
+      "updated_at": "2026-10-26 06:05:07"
+    },
+    {
+      "id": 2,
+      "buyer_id": 2,
+      "crop_id": 8,
+      "quantity_kg": 10,
+      "unit_price_cents": 25000,
+      "total_cents": 250000,
+      "status": "Rejected",
+      "delivery_address": "Manin Market Colombo",
+      "delivery_district": "Colombo",
+      "created_at": "2026-10-26 06:17:44",
+      "updated_at": "2026-10-26 06:36:23"
+    },
+    {
+      "id": 3,
+      "buyer_id": 6,
+      "crop_id": 10,
+      "quantity_kg": 10,
+      "unit_price_cents": 32000,
+      "total_cents": 320000,
+      "status": "Delivered",
+      "delivery_address": "No 33, Colombo Rd, Kaluthara",
+      "delivery_district": "Kalutara",
+      "created_at": "2026-10-28 13:55:26",
+      "updated_at": "2026-10-28 13:57:04"
+    },
+    {
+      "id": 4,
+      "buyer_id": 2,
+      "crop_id": 10,
+      "quantity_kg": 15,
+      "unit_price_cents": 32000,
+      "total_cents": 480000,
+      "status": "Rejected",
+      "delivery_address": "No 33, Colombo Rd, Kalutara",
+      "delivery_district": "Kalutara",
+      "created_at": "2026-10-28 13:58:00",
+      "updated_at": "2026-10-28 13:59:33"
+    },
+    {
+      "id": 5,
+      "buyer_id": 2,
+      "crop_id": 12,
+      "quantity_kg": 5,
+      "unit_price_cents": 30000,
+      "total_cents": 150000,
+      "status": "Delivered",
+      "delivery_address": "No. 25, Market Road, Badulla",
+      "delivery_district": "Badulla",
+      "created_at": "2026-10-29 07:40:53",
+      "updated_at": "2026-10-29 07:58:07"
+    }
+  ],
+  "deliveries": [
+    {
+      "id": 1,
+      "order_id": 1,
+      "transporter_id": 3,
+      "status": "Delivered",
+      "created_at": "2026-10-26 06:03:08",
+      "updated_at": "2026-10-26 06:05:07"
+    },
+    {
+      "id": 2,
+      "order_id": 3,
+      "transporter_id": 3,
+      "status": "Delivered",
+      "created_at": "2026-10-28 13:56:18",
+      "updated_at": "2026-10-28 13:57:04"
+    },
+    {
+      "id": 3,
+      "order_id": 5,
+      "transporter_id": 3,
+      "status": "Delivered",
+      "created_at": "2026-10-29 07:46:08",
+      "updated_at": "2026-10-29 07:58:07"
+    }
+  ],
+  "sequences": {
+    "users": 6,
+    "crops": 13,
+    "orders": 5,
+    "deliveries": 3
+  }
+}

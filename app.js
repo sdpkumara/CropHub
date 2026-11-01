@@ -3,17 +3,19 @@ const session = require('express-session');
 const path = require('node:path');
 const { randomBytes, timingSafeEqual } = require('node:crypto');
 const { openDatabase } = require('./database');
-const { authRoutes, userFields } = require('./routes/auth');
+const { authRoutes, userProjection } = require('./routes/auth');
 const { cropRoutes } = require('./routes/crops');
 const { orderRoutes } = require('./routes/orders');
 const { deliveryRoutes } = require('./routes/deliveries');
 const { HttpError, districts, categories } = require('./utils/validation');
 
-function createApp(options = {}) {
-  const db = openDatabase(options.databasePath || path.join(__dirname, 'data', 'crophub.db'),
-    options.seedDemo !== false);
+async function createApp(options = {}) {
+  const database = await openDatabase(options);
+  const db = database.db;
   const app = express();
   app.locals.db = db;
+  app.locals.close = database.close;
+  app.locals.mongoUri = database.uri;
   app.disable('x-powered-by');
   app.use((req, res, next) => {
     res.set({
@@ -32,11 +34,11 @@ function createApp(options = {}) {
     saveUninitialized: false,
     cookie: { httpOnly: true, sameSite: 'lax', secure: false, maxAge: 8 * 60 * 60 * 1000 }
   }));
-  app.use('/api', (req, res, next) => {
+  app.use('/api', async (req, res, next) => {
     res.set('Cache-Control', 'no-store');
     if (!req.session.csrfToken) req.session.csrfToken = randomBytes(24).toString('hex');
     req.user = req.session.userId
-      ? db.prepare(`SELECT ${userFields} FROM users WHERE id = ?`).get(req.session.userId)
+      ? require('./database').publicRecord(await db.collection('users').findOne({ _id: req.session.userId }, { projection: userProjection }))
       : null;
     if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
       const supplied = Buffer.from(req.get('X-CSRF-Token') || '');

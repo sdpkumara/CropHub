@@ -1,4 +1,6 @@
 node_modules/
+public/assets/
+data/mongodb/
 data/*.db
 data/*.db-*
 .env

@@ -1,28 +1,35 @@
-const { test } = require('node:test');
+const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { mkdtempSync, rmSync } = require('node:fs');
+const { randomUUID } = require('node:crypto');
+const { MongoMemoryReplSet } = require('mongodb-memory-server-core');
+const snapshot = require('../data/initial-data.json');
+const { mkdtemp, rm } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const path = require('node:path');
+const { openDatabase } = require('../database');
+let mongo;
+before(async () => { mongo = await MongoMemoryReplSet.create({ replSet: { count: 1, storageEngine: 'wiredTiger', args: process.platform === 'win32' ? [] : ['--nounixsocket'] } }); });
+after(async () => { if (mongo) await mongo.stop(); });
 const { createApp } = require('../app');
 
 async function fixture(t) {
-  const directory = mkdtempSync(path.join(tmpdir(), 'crophub-test-'));
-  const databasePath = path.join(directory, 'test.db');
+  const databaseName = `crophub_test_${randomUUID().replaceAll('-', '')}`;
+  const initialData = { users: snapshot.users.filter(r => r.id <= 4), crops: snapshot.crops.filter(r => r.id <= 6), orders: [], deliveries: [], sequences: { users: 4, crops: 6, orders: 0, deliveries: 0 } };
   let app;
   let server;
   let address;
   async function start() {
-    app = createApp({ databasePath, seedDemo: true });
+    app = await createApp({ mongoUri: mongo.getUri(), databaseName, initialData, seedDemo: true });
     await new Promise(resolve => { server = app.listen(0, '127.0.0.1', resolve); });
     address = `http://127.0.0.1:${server.address().port}`;
   }
   async function stop() {
     server.closeAllConnections();
     await new Promise(resolve => server.close(resolve));
-    app.locals.db.close();
+    await app.locals.close();
   }
   await start();
-  t.after(async () => { await stop(); rmSync(directory, { recursive: true, force: true }); });
+  t.after(async () => { await app.locals.db.dropDatabase(); await stop(); });
   function client() {
     let cookie = '';
     let csrf = '';
@@ -95,7 +102,7 @@ test('server rejects invalid prices, quantities, categories and districts', asyn
     assert.equal((await farmer.request('/crops', 'POST', { ...cropData, ...change })).status, 400);
   }
   assert.equal((await farmer.request('/crops?sort=price_cents;DROP TABLE users')).status, 400);
-  assert.equal(system.getDb().prepare('SELECT COUNT(*) AS total FROM users').get().total, 4);
+  assert.equal(await system.getDb().collection('users').countDocuments(), 4);
 });
 
 test('registration validates identity, hashes passwords and handles duplicate emails', async t => {
@@ -109,7 +116,7 @@ test('registration validates identity, hashes passwords and handles duplicate em
   assert.equal(result.status, 200);
   assert.equal(result.data.user.role, 'buyer');
   assert.equal(result.data.user.password_hash, undefined);
-  const stored = system.getDb().prepare('SELECT password_hash FROM users WHERE email = ?').get(account.email);
+  const stored = await system.getDb().collection('users').findOne({ email: account.email });
   assert.notEqual(stored.password_hash, account.password);
   assert.match(stored.password_hash, /^[0-9a-f]+:[0-9a-f]+$/);
   assert.equal((await newUser.request('/auth/register', 'POST', { ...account, email: 'NEW@example.test' })).status, 409);
@@ -206,16 +213,71 @@ test('direct farmer pages expose public details without exposing credentials', a
   assert.equal((await guest.request('/auth/farmers/2')).status, 404);
 });
 
-test('database relationships reject orphan rows, negative stock and duplicate delivery jobs', async t => {
+test('MongoDB validators and indexes reject negative stock, invalid totals and duplicate delivery jobs', async t => {
   const system = await fixture(t);
   const db = system.getDb();
-  assert.equal(db.prepare('PRAGMA foreign_keys').get().foreign_keys, 1);
-  assert.throws(() => db.prepare(`INSERT INTO crops(farmer_id, name, category, district, quantity_kg, price_cents, description)
-    VALUES (999, 'Beans', 'Vegetables', 'Kandy', 10, 10000, 'Fresh beans')`).run(), /FOREIGN KEY/);
-  assert.throws(() => db.prepare("UPDATE crops SET quantity_kg = -1 WHERE id = 1").run(), /CHECK constraint/);
-  const orderId = db.prepare(`INSERT INTO orders(buyer_id, crop_id, quantity_kg,
-    unit_price_cents, total_cents, delivery_address, delivery_district)
-    VALUES (2, 1, 1, 18000, 18000, '12 Market Road', 'Colombo')`).run().lastInsertRowid;
-  db.prepare('INSERT INTO deliveries(order_id) VALUES (?)').run(orderId);
-  assert.throws(() => db.prepare('INSERT INTO deliveries(order_id) VALUES (?)').run(orderId), /UNIQUE constraint/);
+  await assert.rejects(db.collection('crops').updateOne({ _id: 1 }, { $set: { quantity_kg: -1 } }), { code: 121 });
+  const now = '2026-10-29 00:00:00';
+  const order = { _id: 50, buyer_id: 2, crop_id: 1, quantity_kg: 1, unit_price_cents: 18000,
+    total_cents: 18000, status: 'Accepted', delivery_address: '12 Market Road', delivery_district: 'Colombo', created_at: now, updated_at: now };
+  await assert.rejects(db.collection('orders').insertOne({ ...order, total_cents: 123 }), { code: 121 });
+  await db.collection('orders').insertOne(order);
+  const job = { _id: 50, order_id: 50, transporter_id: null, status: 'Available', created_at: now, updated_at: now };
+  await db.collection('deliveries').insertOne(job);
+  await assert.rejects(db.collection('deliveries').insertOne({ ...job, _id: 51 }), { code: 11000 });
+  await assert.rejects(db.collection('deliveries').updateOne({ _id: 50 }, { $set: { status: 'Assigned' } }), { code: 121 });
+  const buyer = system.client(); await buyer.login('buyer');
+  const result = await buyer.request('/orders', 'POST', { crop_id: 999, quantity_kg: 1, delivery_address: '12 Market Road', delivery_district: 'Colombo' });
+  assert.equal(result.status, 404);
+});
+
+test('simultaneous orders cannot reserve the same remaining stock', async t => {
+  const system = await fixture(t);
+  const farmer = system.client(); const buyer = system.client();
+  await farmer.login('farmer'); await buyer.login('buyer');
+  const created = await farmer.request('/crops', 'POST', { ...cropData, quantity_kg: 5 });
+  const input = { crop_id: created.data.id, quantity_kg: 5, delivery_address: '12 Market Road', delivery_district: 'Colombo' };
+  const results = await Promise.all([buyer.request('/orders', 'POST', input), buyer.request('/orders', 'POST', input)]);
+  assert.deepEqual(results.map(r => r.status).sort(), [201, 409]);
+  assert.equal((await buyer.request(`/crops/${created.data.id}`)).data.crop.quantity_kg, 0);
+  assert.equal(await system.getDb().collection('orders').countDocuments({ crop_id: created.data.id }), 1);
+});
+
+test('saved project data imports once with the original IDs and survives reconnecting', async t => {
+  const name = `crophub_import_${randomUUID().replaceAll('-', '')}`;
+  let app = await createApp({ mongoUri: mongo.getUri(), databaseName: name });
+  t.after(async () => { await app.locals.db.dropDatabase(); await app.locals.close(); });
+  for (const collection of ['users', 'crops', 'orders', 'deliveries']) {
+    const records = await app.locals.db.collection(collection).find().sort({ _id: 1 }).toArray();
+    const expected = snapshot[collection].map(({ id, ...fields }) => ({ _id: id, ...fields }));
+    assert.deepEqual(records, expected);
+  }
+  await app.locals.db.collection('crops').updateOne({ _id: 12 }, { $set: { quantity_kg: 44 } });
+  await app.locals.close();
+  app = await createApp({ mongoUri: mongo.getUri(), databaseName: name });
+  assert.equal((await app.locals.db.collection('crops').findOne({ _id: 12 })).quantity_kg, 44);
+  assert.equal(await app.locals.db.collection('users').countDocuments(), snapshot.users.length);
+});
+
+test('managed MongoDB preserves edits and deletions after its database process restarts', async t => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'crophub-disk-test-'));
+  const probe = require('node:net').createServer();
+  await new Promise(resolve => probe.listen(0, '127.0.0.1', resolve));
+  const mongoPort = probe.address().port;
+  await new Promise(resolve => probe.close(resolve));
+  const options = { dataPath: directory, databaseName: 'crophub_disk_test', local: true, mongoPort };
+  let connection;
+  t.after(async () => {
+    if (connection) await connection.close();
+    await rm(directory, { recursive: true, force: true });
+  });
+  connection = await openDatabase(options);
+  await connection.db.collection('crops').updateOne({ _id: 12 }, { $set: { quantity_kg: 44 } });
+  await connection.db.collection('crops').deleteOne({ _id: 1 });
+  await connection.close(); connection = null;
+  connection = await openDatabase(options);
+  assert.equal((await connection.db.collection('crops').findOne({ _id: 12 })).quantity_kg, 44);
+  assert.equal(await connection.db.collection('crops').countDocuments({ _id: 1 }), 0);
+  assert.equal(await connection.db.collection('users').countDocuments(), snapshot.users.length);
+  assert.equal((await connection.db.collection('orders').findOne({ _id: 5 })).status, 'Delivered');
 });

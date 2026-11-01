@@ -1,104 +1,144 @@
-const { DatabaseSync } = require('node:sqlite');
-const { mkdirSync } = require('node:fs');
+const { MongoClient } = require('mongodb');
+const { mkdir } = require('node:fs/promises');
 const path = require('node:path');
-const { hashPassword } = require('./utils/passwords');
-const { transaction } = require('./utils/validation');
+const initialData = require('./data/initial-data.json');
+const { districts, categories } = require('./utils/validation');
 
-function openDatabase(filename, seedDemo = false) {
-  if (filename !== ':memory:') mkdirSync(path.dirname(filename), { recursive: true });
-  const db = new DatabaseSync(filename);
-  db.exec('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS users (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      name TEXT NOT NULL,
-      email TEXT NOT NULL UNIQUE COLLATE NOCASE,
-      password_hash TEXT NOT NULL,
-      role TEXT NOT NULL CHECK(role IN ('farmer', 'buyer', 'transporter')),
-      phone TEXT NOT NULL,
-      district TEXT NOT NULL,
-      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-    );
-    CREATE TABLE IF NOT EXISTS crops (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      farmer_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
-      name TEXT NOT NULL,
-      category TEXT NOT NULL CHECK(category IN ('Vegetables', 'Fruits', 'Grains', 'Pulses', 'Other')),
-      district TEXT NOT NULL,
-      quantity_kg INTEGER NOT NULL CHECK(quantity_kg >= 0),
-      price_cents INTEGER NOT NULL CHECK(price_cents > 0),
-      description TEXT NOT NULL,
-      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-    );
-    CREATE TABLE IF NOT EXISTS orders (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      buyer_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
-      crop_id INTEGER NOT NULL REFERENCES crops(id) ON DELETE RESTRICT,
-      quantity_kg INTEGER NOT NULL CHECK(quantity_kg > 0),
-      unit_price_cents INTEGER NOT NULL CHECK(unit_price_cents > 0),
-      total_cents INTEGER NOT NULL CHECK(total_cents = quantity_kg * unit_price_cents),
-      status TEXT NOT NULL DEFAULT 'Pending'
-        CHECK(status IN ('Pending', 'Accepted', 'Rejected', 'Delivered')),
-      delivery_address TEXT NOT NULL,
-      delivery_district TEXT NOT NULL,
-      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-    );
-    CREATE TABLE IF NOT EXISTS deliveries (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      order_id INTEGER NOT NULL UNIQUE REFERENCES orders(id) ON DELETE RESTRICT,
-      transporter_id INTEGER REFERENCES users(id) ON DELETE RESTRICT,
-      status TEXT NOT NULL DEFAULT 'Available'
-        CHECK(status IN ('Available', 'Assigned', 'Picked up', 'Delivered')),
-      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      CHECK((status = 'Available' AND transporter_id IS NULL)
-        OR (status != 'Available' AND transporter_id IS NOT NULL))
-    );
-    CREATE INDEX IF NOT EXISTS idx_crops_farmer ON crops(farmer_id);
-    CREATE INDEX IF NOT EXISTS idx_orders_buyer ON orders(buyer_id);
-    CREATE INDEX IF NOT EXISTS idx_orders_crop ON orders(crop_id);
-    CREATE INDEX IF NOT EXISTS idx_deliveries_transporter ON deliveries(transporter_id);
-  `);
-  if (seedDemo && db.prepare('SELECT COUNT(*) AS count FROM users').get().count === 0) {
-    addDemoData(db);
+const number = (minimum = 1) => ({ bsonType: ['int', 'long', 'double'], minimum, multipleOf: 1 });
+const string = { bsonType: 'string' };
+const schemas = {
+  users: {
+    required: ['_id', 'name', 'email', 'password_hash', 'role', 'phone', 'district', 'created_at'],
+    properties: { _id: number(), name: string, email: string, password_hash: string,
+      role: { enum: ['farmer', 'buyer', 'transporter'] }, phone: string,
+      district: { enum: districts }, created_at: string }
+  },
+  crops: {
+    required: ['_id', 'farmer_id', 'name', 'category', 'district', 'quantity_kg', 'price_cents', 'description', 'created_at', 'updated_at'],
+    properties: { _id: number(), farmer_id: number(), name: string, category: { enum: categories },
+      district: { enum: districts }, quantity_kg: number(0), price_cents: number(), description: string,
+      created_at: string, updated_at: string }
+  },
+  orders: {
+    required: ['_id', 'buyer_id', 'crop_id', 'quantity_kg', 'unit_price_cents', 'total_cents', 'status', 'delivery_address', 'delivery_district', 'created_at', 'updated_at'],
+    properties: { _id: number(), buyer_id: number(), crop_id: number(), quantity_kg: number(),
+      unit_price_cents: number(), total_cents: number(), status: { enum: ['Pending', 'Accepted', 'Rejected', 'Delivered'] },
+      delivery_address: string, delivery_district: { enum: districts }, created_at: string, updated_at: string }
+  },
+  deliveries: {
+    required: ['_id', 'order_id', 'transporter_id', 'status', 'created_at', 'updated_at'],
+    properties: { _id: number(), order_id: number(), transporter_id: { bsonType: ['int', 'long', 'double', 'null'] },
+      status: { enum: ['Available', 'Assigned', 'Picked up', 'Delivered'] }, created_at: string, updated_at: string }
   }
-  return db;
+};
+
+function publicRecord(record) {
+  if (!record) return null;
+  const { _id, ...fields } = record;
+  return { id: _id, ...fields };
+}
+function timestamp() { return new Date().toISOString().replace('T', ' ').slice(0, 19); }
+
+async function nextId(db, collection, session) {
+  const counter = await db.collection('counters').findOneAndUpdate(
+    { _id: collection }, { $inc: { value: 1 } }, { upsert: true, returnDocument: 'after', session });
+  return counter.value;
 }
 
-function addDemoData(db) {
-  transaction(db, () => {
-    const password = hashPassword('CropHub123!');
-    const insertUser = db.prepare(`
-      INSERT INTO users(name, email, password_hash, role, phone, district)
-      VALUES (?, ?, ?, ?, ?, ?)
-    `);
-    const farmer = insertUser.run('Sunil Gunathilaka', 'farmer@crophub.test', password,
-      'farmer', '0778231872', 'Badulla').lastInsertRowid;
-    insertUser.run('Nimal Stores', 'buyer@crophub.test', password,
-      'buyer', '0773013311', 'Badulla');
-    insertUser.run('Lanka Fresh Transport', 'transporter@crophub.test', password,
-      'transporter', '0703314451', 'Nuwara Eliya');
-    const farmerTwo = insertUser.run('Green Valley Farm', 'farmer2@crophub.test', password,
-      'farmer', '0774141209', 'Nuwara Eliya').lastInsertRowid;
-    const insertCrop = db.prepare(`
-      INSERT INTO crops(farmer_id, name, category, district, quantity_kg, price_cents, description)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-    `);
-    insertCrop.run(farmer, 'Fresh Tomatoes', 'Vegetables', 'Matale', 150, 18000,
-      'Freshly harvested tomatoes. Packed in crates and ready for collection.');
-    insertCrop.run(farmer, 'Green Chillies', 'Vegetables', 'Matale', 65, 42000,
-      'Fresh green chillies available for shops and wholesale buyers.');
-    insertCrop.run(farmer, 'Sweet Corn', 'Grains', 'Matale', 200, 16000,
-      'Fresh sweet corn from our farm. Orders are measured in whole kilograms.');
-    insertCrop.run(farmerTwo, 'Fresh Carrots', 'Vegetables', 'Nuwara Eliya', 120, 24000,
-      'Clean, fresh carrots harvested in Nuwara Eliya. Available for direct orders.');
-    insertCrop.run(farmerTwo, 'Green Cabbage', 'Vegetables', 'Nuwara Eliya', 180, 13000,
-      'Firm green cabbages, suitable for retail shops and local markets.');
-    insertCrop.run(farmerTwo, 'Farm Potatoes', 'Vegetables', 'Nuwara Eliya', 250, 29000,
-      'Locally grown potatoes. Please arrange collection after order acceptance.');
+async function transaction(db, operation) {
+  const session = db.client.startSession();
+  try {
+    return await session.withTransaction(() => operation(session), {
+      readConcern: { level: 'snapshot' }, writeConcern: { w: 'majority' }
+    });
+  } finally { await session.endSession(); }
+}
+
+async function prepareCollections(db) {
+  const existing = new Set((await db.listCollections({}, { nameOnly: true }).toArray()).map(c => c.name));
+  for (const [name, schema] of Object.entries(schemas)) {
+    const rules = [{ $jsonSchema: { bsonType: 'object', ...schema } }];
+    if (name === 'orders') rules.push({ $expr: { $eq: ['$total_cents', { $multiply: ['$quantity_kg', '$unit_price_cents'] }] } });
+    if (name === 'deliveries') rules.push({ $or: [
+      { status: 'Available', transporter_id: null },
+      { status: { $in: ['Assigned', 'Picked up', 'Delivered'] }, transporter_id: { $type: 'number', $gte: 1 } }
+    ] });
+    const options = { validator: { $and: rules }, validationLevel: 'strict', validationAction: 'error' };
+    if (existing.has(name)) await db.command({ collMod: name, ...options });
+    else await db.createCollection(name, options);
+  }
+  for (const name of ['counters', 'settings']) if (!existing.has(name)) await db.createCollection(name);
+  await db.collection('users').createIndex({ email: 1 }, { unique: true, collation: { locale: 'en', strength: 2 } });
+  await db.collection('crops').createIndex({ farmer_id: 1 });
+  await db.collection('orders').createIndex({ buyer_id: 1 });
+  await db.collection('orders').createIndex({ crop_id: 1 });
+  await db.collection('deliveries').createIndex({ order_id: 1 }, { unique: true });
+  await db.collection('deliveries').createIndex({ transporter_id: 1 });
+}
+
+async function seedDatabase(db, data = initialData) {
+  return transaction(db, async session => {
+    if (await db.collection('settings').findOne({ _id: 'initial-data' }, { session })) return false;
+    for (const name of Object.keys(schemas)) {
+      if (await db.collection(name).countDocuments({}, { session })) return false;
+    }
+    for (const name of Object.keys(schemas)) {
+      const rows = data[name].map(({ id, ...fields }) => ({ _id: id, ...fields }));
+      if (rows.length) await db.collection(name).insertMany(rows, { session });
+      const maximum = Math.max(0, ...rows.map(r => r._id), data.sequences?.[name] || 0);
+      await db.collection('counters').updateOne({ _id: name }, { $set: { value: maximum } }, { upsert: true, session });
+    }
+    await db.collection('settings').insertOne({ _id: 'initial-data', imported_at: timestamp() }, { session });
+    return true;
   });
 }
 
-module.exports = { openDatabase };
+async function openDatabase(options = {}) {
+  let localServer;
+  let client;
+  try {
+    let uri = options.mongoUri || (options.local === true ? '' : process.env.MONGODB_URI);
+    if (!uri) {
+      const { MongoMemoryServer } = require('mongodb-memory-server-core');
+      const dbPath = options.dataPath || path.join(__dirname, 'data', 'mongodb');
+      await mkdir(dbPath, { recursive: true });
+      console.log('Starting local MongoDB. The first start downloads the MongoDB server binary.');
+      const port = Number(options.mongoPort || process.env.MONGODB_PORT || 27018);
+      if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Choose a MongoDB port between 1024 and 65535.');
+      localServer = new MongoMemoryServer({
+        instance: { dbPath, port, portGeneration: false, replSet: 'crophub', storageEngine: 'wiredTiger',
+          args: ['--wiredTigerCacheSizeGB', '0.25', ...(process.platform === 'win32' ? [] : ['--nounixsocket'])] }
+      });
+      await localServer.start();
+      const bootstrap = new MongoClient(localServer.getUri(), { directConnection: true });
+      try {
+        await bootstrap.connect();
+        try {
+          await bootstrap.db('admin').command({ replSetInitiate: {
+            _id: 'crophub', members: [{ _id: 0, host: `127.0.0.1:${port}` }], settings: { electionTimeoutMillis: 5000 }
+          } });
+        } catch (error) { if (error.code !== 23) throw error; }
+      } finally { await bootstrap.close(); }
+      uri = `${localServer.getUri()}?replicaSet=crophub`;
+    }
+    client = new MongoClient(uri, { serverSelectionTimeoutMS: 15000 });
+    await client.connect();
+    const db = client.db(options.databaseName || process.env.MONGODB_DB || 'crophub');
+    const hello = await db.admin().command({ hello: 1 });
+    if (!hello.setName && hello.msg !== 'isdbgrid') {
+      throw new Error('MongoDB must be a replica set for stock and order transactions. Use the built-in local database or a MongoDB Atlas connection string.');
+    }
+    await prepareCollections(db);
+    if (options.seedDemo !== false) await seedDatabase(db, options.initialData || initialData);
+    return { db, uri, async close() {
+      await client.close();
+      if (localServer) await localServer.stop({ doCleanup: false, force: false });
+    } };
+  } catch (error) {
+    if (client) await client.close().catch(() => {});
+    if (localServer) await localServer.stop({ doCleanup: false, force: false }).catch(() => {});
+    throw error;
+  }
+}
+
+module.exports = { openDatabase, transaction, nextId, timestamp, publicRecord };

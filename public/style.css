@@ -181,3 +181,5 @@ body:is(.farmer-page, .buyer-page, .transporter-page)
     height: 180px;
   }
 }
+
+#root { position: relative; z-index: 1; isolation: isolate; }

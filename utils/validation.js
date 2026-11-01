@@ -50,16 +50,4 @@ function district(value) {
   return value;
 }
 
-function transaction(db, operation) {
-  db.exec('BEGIN IMMEDIATE');
-  try {
-    const result = operation();
-    db.exec('COMMIT');
-    return result;
-  } catch (error) {
-    db.exec('ROLLBACK');
-    throw error;
-  }
-}
-
-module.exports = { districts, categories, HttpError, check, text, integer, price, district, transaction };
+module.exports = { districts, categories, HttpError, check, text, integer, price, district };

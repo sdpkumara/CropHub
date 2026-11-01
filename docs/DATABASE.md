@@ -1,90 +1,62 @@
-# Database design
+# MongoDB database design
 
-The SQLite file is `data/crophub.db`. It is created automatically on first start. The `database.js` file contains the actual SQL schema.
+The application uses a MongoDB database named `crophub` by default. The main collections are `users`, `crops`, `orders` and `deliveries`. Two supporting collections, `counters` and `settings`, maintain numeric identifiers and the initial import marker.
 
-```mermaid
-erDiagram
-    USERS ||--o{ CROPS : lists
-    USERS ||--o{ ORDERS : places
-    USERS o|--o{ DELIVERIES : transports
-    CROPS ||--o{ ORDERS : receives
-    ORDERS ||--o| DELIVERIES : has
-    USERS {
-        INTEGER id PK
-        TEXT name
-        TEXT email UK
-        TEXT password_hash
-        TEXT role
-        TEXT phone
-        TEXT district
-        TEXT created_at
-    }
-    CROPS {
-        INTEGER id PK
-        INTEGER farmer_id FK
-        TEXT name
-        TEXT category
-        TEXT district
-        INTEGER quantity_kg
-        INTEGER price_cents
-        TEXT description
-        TEXT created_at
-        TEXT updated_at
-    }
-    ORDERS {
-        INTEGER id PK
-        INTEGER buyer_id FK
-        INTEGER crop_id FK
-        INTEGER quantity_kg
-        INTEGER unit_price_cents
-        INTEGER total_cents
-        TEXT status
-        TEXT delivery_address
-        TEXT delivery_district
-        TEXT created_at
-        TEXT updated_at
-    }
-    DELIVERIES {
-        INTEGER id PK
-        INTEGER order_id FK,UK
-        INTEGER transporter_id FK
-        TEXT status
-        TEXT created_at
-        TEXT updated_at
-    }
-```
+`database.js` creates collection validators and indexes before serving requests. The first start imports `data/initial-data.json` only when all four main collections are empty and no import marker exists. The original record IDs and password hashes are preserved. Subsequent reads and writes use MongoDB.
+
+## Collections
+
+| Collection | Fields |
+| --- | --- |
+| users | _id, name, email, password_hash, role, phone, district, created_at |
+| crops | _id, farmer_id, name, category, district, quantity_kg, price_cents, description, created_at, updated_at |
+| orders | _id, buyer_id, crop_id, quantity_kg, unit_price_cents, total_cents, status, delivery_address, delivery_district, created_at, updated_at |
+| deliveries | _id, order_id, transporter_id, status, created_at, updated_at |
+
+MongoDB `_id` values are numeric to retain existing project URLs and record relationships. A counter document allocates each new ID atomically. The API exposes `_id` as `id`; relationship fields keep their original names. Dates are UTC strings, and money uses integer cents. Phone numbers are strings to retain their leading zero.
 
 ## Relationships
 
-- One farmer can have many crop listings. A crop belongs to one farmer.
-- One buyer can place many orders. Each order is for one crop.
-- An order has no delivery job while Pending or Rejected. Acceptance creates exactly one delivery job.
-- An available delivery job has no transporter. After assignment it belongs to one transporter. A transporter can have many jobs.
-- Role checks are enforced by the application; foreign keys enforce that the referenced users and crops exist.
+- A farmer has zero or more crops. Each crop references one farmer using `farmer_id`.
+- A buyer has zero or more orders. Each order references one buyer and one crop.
+- An order has zero or one delivery. Accepting a Pending order creates the delivery.
+- An Available delivery has a null `transporter_id`. Once claimed, it references one transporter.
 
-## Design choices
+These are document references, not SQL foreign keys. The API checks that referenced records exist and that users have the required role. There is no API for deleting users, orders or deliveries. A transaction prevents deleting crops that have order history, including when a new order is being placed concurrently.
 
-- Emails are unique without regard to letter case.
-- Phone numbers use TEXT so their leading zero is retained.
-- Money uses INTEGER cents: Rs. 180.50 is stored as 18050. This avoids floating-point money calculations.
-- Quantities use INTEGER whole kilograms. Order quantity must be positive; available quantity can be zero.
-- An order stores its agreed unit price and total. Editing the listing price does not alter previous order prices.
-- The order's buyer, crop, delivery address and agreed price represent that transaction. Farmer and crop display names are read from their current profiles/listings.
-- CHECK constraints restrict roles, categories, statuses and monetary values.
-- UNIQUE `deliveries.order_id` prevents duplicate delivery jobs for one order.
-- Foreign keys use RESTRICT to protect related history. Crop deletion checks give a helpful error before a foreign-key violation would occur.
-- Transactions keep stock reservation and order creation together. The same approach is used for rejection/stock restoration and delivery completion.
-- Indexes support the common foreign-key lookups used by dashboards.
+## Validation and indexes
 
-## Status rules
+- MongoDB JSON Schema validators require fields, numeric whole quantities, valid categories, roles, districts and statuses.
+- An expression validator requires `total_cents = quantity_kg × unit_price_cents`.
+- Delivery validation requires a null transporter for Available jobs and a positive numeric transporter for assigned or completed jobs.
+- A case-insensitive unique email index prevents duplicate accounts.
+- A unique `deliveries.order_id` index prevents multiple jobs for one order.
+- Indexes on `crops.farmer_id`, `orders.buyer_id`, `orders.crop_id` and `deliveries.transporter_id` support account views.
+- The API adds field-length, phone, price, ownership and status-transition checks.
 
-| Entity | Allowed transition |
+## Transactions
+
+MongoDB runs as a replica set, locally with a single member or through an external deployment such as Atlas. The driver uses sessions with snapshot reads and majority writes.
+
+- Stock reduction and order insertion commit together.
+- Rejection and stock restoration commit together and can occur only once.
+- Acceptance and delivery creation commit together.
+- Delivery completion and order completion commit together.
+- Claiming a job uses a conditional atomic update so two transporters cannot both accept it.
+
+| Entity | Transition |
 | --- | --- |
-| Order | Pending to Accepted, by the crop's farmer. |
-| Order | Pending to Rejected, by the crop's farmer; stock is restored. |
-| Delivery | Available to Assigned, by one transporter. |
-| Delivery | Assigned to Picked up, by the assigned transporter. |
-| Delivery | Picked up to Delivered, by the assigned transporter. |
-| Order | Accepted to Delivered, automatically when its delivery completes. |
+| Order | Pending → Accepted, by the listing's farmer |
+| Order | Pending → Rejected, by the listing's farmer; stock is returned |
+| Delivery | Available → Assigned, by one transporter |
+| Delivery | Assigned → Picked up, by the assigned transporter |
+| Delivery | Picked up → Delivered, by the assigned transporter |
+| Order | Accepted → Delivered, automatically on delivery completion |
 
-Status steps cannot be reversed or skipped through the API.
+Steps cannot be skipped or reversed through the API. Each order stores its agreed unit price, so later listing price changes do not change earlier totals.
+
+## Storage and inspection
+
+The default local MongoDB process stores its WiredTiger database in `data/mongodb/`. It is stopped without deleting that directory. The launcher downloads a real MongoDB server binary on the first run; records are not stored in a JavaScript mock or browser local storage.
+
+`npm run db:inspect` reads recent records while the application is running. MongoDB Compass can connect using the loopback URI printed by the server. Tests use separate database names and a separate MongoDB process.
